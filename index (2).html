@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Cupid Thread Portrait - Saika Meri Jaan</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #06040d;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    touch-action: manipulation;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #ui {
+    position: fixed;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 12px;
+    z-index: 20;
+    transition: opacity 0.6s ease;
+  }
+  #ui.idle { opacity: 0.18; }
+  #ui:hover, #ui:focus-within { opacity: 1; }
+
+  .glass-btn {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 210, 235, 0.28);
+    background: rgba(25, 16, 46, 0.48);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #ffe6f2;
+    font-size: 18px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4), inset 0 0 10px rgba(255,180,220,0.12);
+    transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+    position: relative;
+  }
+  .glass-btn:hover {
+    transform: translateY(-2px) scale(1.06);
+    background: rgba(55, 30, 90, 0.72);
+    border-color: rgba(255, 215, 240, 0.65);
+  }
+  .glass-btn:active { transform: scale(0.95); }
+  .glass-btn span.tip {
+    position: absolute; bottom: 54px;
+    background: rgba(15, 10, 28, 0.85);
+    color: #ffd9ec; font-size: 11px; padding: 4px 8px;
+    border-radius: 6px; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    border: 1px solid rgba(255,200,230,0.2);
+  }
+  .glass-btn:hover span.tip { opacity: 1; }
+
+  #music-hint {
+    position: fixed;
+    top: calc(18px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(28, 16, 52, 0.55);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 195, 230, 0.3);
+    color: #ffd6eb;
+    padding: 7px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    letter-spacing: 0.4px;
+    pointer-events: none;
+    z-index: 15;
+    animation: pulseHint 2.2s infinite ease-in-out;
+    transition: opacity 0.5s ease;
+  }
+  @keyframes pulseHint {
+    0%, 100% { opacity: 0.65; transform: translateX(-50%) scale(0.98); }
+    50% { opacity: 1; transform: translateX(-50%) scale(1.03); }
+  }
+
+  #drop-overlay {
+    position: fixed; inset: 0;
+    background: rgba(18, 10, 36, 0.82);
+    border: 3px dashed #ff99cc;
+    display: none; align-items: center; justify-content: center;
+    color: #ffe6f2; font-size: 22px; z-index: 50;
+    pointer-events: none;
+  }
+
+  #name-modal {
+    position: fixed; inset: 0;
+    background: rgba(8, 5, 18, 0.72);
+    backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 40;
+  }
+  .modal-card {
+    background: rgba(28, 18, 52, 0.92);
+    border: 1px solid rgba(255, 190, 225, 0.35);
+    padding: 22px; border-radius: 16px;
+    width: min(320px, 88vw);
+    text-align: center; color: #ffe6f2;
+    box-shadow: 0 12px 35px rgba(0,0,0,0.6);
+  }
+  .modal-card input {
+    width: 100%; margin: 14px 0; padding: 10px 14px;
+    border-radius: 10px; border: 1px solid rgba(255,190,225,0.4);
+    background: rgba(12, 8, 24, 0.8); color: #fff;
+    font-size: 16px; text-align: center; outline: none;
+  }
+  .modal-card button {
+    padding: 8px 20px; border-radius: 10px; border: none;
+    background: linear-gradient(135deg, #ff7eb3, #b88cff);
+    color: #140824; font-weight: 600; cursor: pointer;
+  }
+  #file-input { display: none; }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+<div id="music-hint">♪ Click anywhere for music</div>
+<div id="drop-overlay">Drop your photo here ✨</div>
+
+<div id="ui">
+  <button class="glass-btn" id="btn-upload" aria-label="Upload photo">📷<span class="tip">Upload Photo (U)</span></button>
+  <button class="glass-btn" id="btn-name" aria-label="Edit name">✍️<span class="tip">Change Name (N)</span></button>
+  <button class="glass-btn" id="btn-replay" aria-label="Replay">↻<span class="tip">Replay Weave (R)</span></button>
+  <button class="glass-btn" id="btn-save" aria-label="Save PNG">💾<span class="tip">Save PNG (S)</span></button>
+  <button class="glass-btn" id="btn-sound" aria-label="Sound">🔊<span class="tip">Sound On/Off (M)</span></button>
+</div>
+
+<input type="file" id="file-input" accept="image/*">
+
+<div id="name-modal">
+  <div class="modal-card">
+    <div style="font-size:15px;opacity:0.9;">Name to write in the sky</div>
+    <input type="text" id="name-input" value="Saika Meri Jaan" maxlength="22">
+    <button id="name-ok">Weave Name</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  const musicHint = document.getElementById('music-hint');
+  if (isTouch) musicHint.textContent = '♪ Tap anywhere for music';
+
+  let W = window.innerWidth;
+  let H = window.innerHeight;
+  let lastBuildW = W;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  let userName = 'Saika Meri Jaan';
+  let sourceImage = null;
+
+  // State machine: 'WEAVING' | 'BLOOM' | 'WRITING' | 'IDLE' | 'DRIFT_OUT'
+  let state = 'WEAVING';
+  let stateTimer = 0;
+  let globalTime = 0;
+
+  // Offscreen canvases
+  const weaveCanvas = document.createElement('canvas');
+  const weaveCtx = weaveCanvas.getContext('2d');
+  const glowCanvas = document.createElement('canvas');
+  const glowCtx = glowCanvas.getContext('2d');
+  let lastGlowUpdate = 0;
+
+  // Portrait layout box on screen
+  let portRect = { x: 0, y: 0, w: 300, h: 400 };
+  let nameRect = { x: 0, y: 0, w: 300, h: 90 };
+
+  // Threads & Cupids
+  let threads = [];
+  let totalThreads = 0;
+  let cupids = [];
+  let writerCupid = null;
+
+  // Name writing data
+  let nameStrokes = [];
+  let nameBuffer = document.createElement('canvas');
+  let nameBufCtx = nameBuffer.getContext('2d');
+  let nameMask = document.createElement('canvas');
+  let nameMaskCtx = nameMask.getContext('2d');
+  let nameComposite = document.createElement('canvas');
+  let nameCompCtx = nameComposite.getContext('2d');
+  let writeStrokeIdx = 0;
+  let writePointIdx = 0;
+  let penPos = { x: 0, y: 0 };
+  let penHopTimer = 0;
+
+  // Sky elements
+  let stars = [];
+  let clouds = [];
+  let bottomClouds = [];
+  let glitter = [];
+  let burstHearts = [];
+  let cloudSprites = [];
+
+  // =========================================================================
+  // 1. WEB AUDIO LULLABY & HARP SYNTHESIZER (68 BPM, D Major)
+  // =========================================================================
+  const AudioEngine = (() => {
+    let actx = null;
+    let masterGain = null;
+    let reverbNode = null;
+    let enabled = localStorage.getItem('cupid_sound') !== 'off';
+    let started = false;
+    let stepTimer = null;
+    let bar = 0;
+    let beat = 0;
+
+    // 8-bar D major dreamy progression (MIDI notes)
+    // Dmaj7 | Bm7 | Gmaj7 | A6 | F#m7 | Bm7 | Em7 | A7sus4
+    const progression = [
+      { bass: 38, chord: [50, 54, 57, 61, 66] }, // Dmaj7
+      { bass: 35, chord: [47, 50, 54, 57, 62] }, // Bm7
+      { bass: 43, chord: [43, 47, 50, 54, 59] }, // Gmaj7
+      { bass: 45, chord: [45, 49, 52, 54, 61] }, // A6
+      { bass: 42, chord: [42, 45, 49, 52, 57] }, // F#m7
+      { bass: 35, chord: [47, 50, 54, 57, 62] }, // Bm7
+      { bass: 40, chord: [40, 43, 47, 50, 55] }, // Em7
+      { bass: 45, chord: [45, 50, 52, 55, 57] }  // A7sus4
+    ];
+
+    const melodyNotes = [
+      66, 0, 64, 62,  61, 0, 57, 0,
+      62, 0, 66, 69,  68, 0, 64, 0,
+      66, 0, 64, 62,  61, 59, 57, 0,
+      59, 0, 61, 0,   62, 0, 0, 0
+    ];
+
+    function midiToFreq(m) {
+      return 440 * Math.pow(2, (m - 69) / 12);
+    }
+
+    function createReverb(ctx) {
+      const len = ctx.sampleRate * 3.2;
+      const imp = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = imp.getChannelData(ch);
+        for (let i = 0; i < len; i++) {
+          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
+        }
+      }
+      const conv = ctx.createConvolver();
+      conv.buffer = imp;
+      return conv;
+    }
+
+    function init() {
+      if (started) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      actx = new AC();
+      masterGain = actx.createGain();
+      masterGain.gain.value = enabled ? 0.36 : 0.0;
+
+      reverbNode = createReverb(actx);
+      const revGain = actx.createGain();
+      revGain.gain.value = 0.48;
+
+      reverbNode.connect(revGain);
+      revGain.connect(masterGain);
+      masterGain.connect(actx.destination);
+
+      started = true;
+      musicHint.style.opacity = '0';
+      setTimeout(() => { musicHint.style.display = 'none'; }, 500);
+
+      const sixteenthMs = (60 / 68 / 4) * 1000;
+      stepTimer = setInterval(tick, sixteenthMs);
+    }
+
+    function playPad(notes, dur) {
+      if (!actx || !enabled) return;
+      const now = actx.currentTime;
+      notes.slice(0, 4).forEach((m) => {
+        [-5, 5].forEach(det => {
+          const osc = actx.createOscillator();
+          const g = actx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.value = midiToFreq(m);
+          osc.detune.value = det;
+
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(0.032, now + 0.8);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+          osc.connect(g);
+          g.connect(masterGain);
+          g.connect(reverbNode);
+          osc.start(now);
+          osc.stop(now + dur + 0.05);
+        });
+      });
+    }
+
+    function playBass(m, dur) {
+      if (!actx || !enabled) return;
+      const now = actx.currentTime;
+      const osc = actx.createOscillator();
+      const g = actx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = midiToFreq(m);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.11, now + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + dur + 0.05);
+    }
+
+    function playBell(m, vol = 0.06, dur = 1.6) {
+      if (!actx || !enabled) return;
+      const now = actx.currentTime;
+      const osc = actx.createOscillator();
+      const osc2 = actx.createOscillator();
+      const g = actx.createGain();
+      osc.type = 'sine';
+      osc2.type = 'sine';
+      const f = midiToFreq(m);
+      osc.frequency.value = f;
+      osc2.frequency.value = f * 2;
+
+      const g2 = actx.createGain();
+      g2.gain.value = 0.18;
+
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      osc.connect(g);
+      osc2.connect(g2);
+      g2.connect(g);
+      g.connect(masterGain);
+      g.connect(reverbNode);
+
+      osc.start(now);
+      osc2.start(now);
+      osc.stop(now + dur + 0.05);
+      osc2.stop(now + dur + 0.05);
+    }
+
+    function tick() {
+      if (!actx || !enabled) return;
+      if (actx.state === 'suspended') actx.resume();
+      const prog = progression[bar % 8];
+      const barDur = (60 / 68) * 4;
+
+      if (beat === 0) {
+        playPad(prog.chord, barDur * 1.05);
+        playBass(prog.bass, barDur * 0.95);
+      }
+
+      // Harp arpeggio on eighth notes
+      if (beat % 2 === 0) {
+        const arpIdx = (beat / 2) % prog.chord.length;
+        playBell(prog.chord[arpIdx] + 12, 0.032, 1.4);
+      }
+
+      // Lullaby melody on bars 0-3
+      const melIdx = (bar % 4) * 8 + Math.floor(beat / 2);
+      if (beat % 2 === 0 && melodyNotes[melIdx]) {
+        playBell(melodyNotes[melIdx] + 12, 0.055, 2.0);
+      }
+
+      beat = (beat + 1) % 16;
+      if (beat === 0) bar++;
+    }
+
+    function toggle() {
+      if (!started) init();
+      enabled = !enabled;
+      localStorage.setItem('cupid_sound', enabled ? 'on' : 'off');
+      if (masterGain && actx) {
+        masterGain.gain.setTargetAtTime(enabled ? 0.36 : 0.0, actx.currentTime, 0.08);
+      }
+      return enabled;
+    }
+
+    return { init, toggle, isEnabled: () => enabled };
+  })();
+
+  // =========================================================================
+  // 2. SKY BACKDROP, STARS, CLOUDS & GLITTER
+  // =========================================================================
+  function createCloudSprites() {
+    cloudSprites = [];
+    const palettes = [
+      ['rgba(255, 195, 230, 0.24)', 'rgba(180, 130, 235, 0.08)', 'rgba(80, 50, 130, 0)'],
+      ['rgba(220, 185, 255, 0.22)', 'rgba(140, 105, 210, 0.07)', 'rgba(60, 40, 110, 0)'],
+      ['rgba(255, 215, 235, 0.28)', 'rgba(200, 145, 225, 0.09)', 'rgba(70, 45, 120, 0)']
+    ];
+    palettes.forEach(pal => {
+      const c = document.createElement('canvas');
+      c.width = 360; c.height = 180;
+      const gctx = c.getContext('2d');
+      const puffs = [
+        { x: 180, y: 105, r: 72 },
+        { x: 120, y: 112, r: 58 },
+        { x: 240, y: 114, r: 55 },
+        { x: 152, y: 82, r: 54 },
+        { x: 210, y: 86, r: 50 },
+        { x: 80, y: 124, r: 40 },
+        { x: 282, y: 125, r: 38 }
+      ];
+      puffs.forEach(p => {
+        const grad = gctx.createRadialGradient(p.x, p.y - p.r * 0.2, p.r * 0.1, p.x, p.y, p.r);
+        grad.addColorStop(0, pal[0]);
+        grad.addColorStop(0.55, pal[1]);
+        grad.addColorStop(1, pal[2]);
+        gctx.fillStyle = grad;
+        gctx.beginPath();
+        gctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        gctx.fill();
+      });
+      cloudSprites.push(c);
+    });
+  }
+
+  function initSky() {
+    stars = [];
+    const starCount = Math.min(260, Math.floor((W * H) / 4800));
+    for (let i = 0; i < starCount; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H * 0.85,
+        r: Math.random() * 1.6 + 0.4,
+        phase: Math.random() * Math.PI * 2,
+        speed: 1.2 + Math.random() * 2.4,
+        sparkle: Math.random() < 0.14
+      });
+    }
+
+    clouds = [];
+    for (let i = 0; i < 7; i++) {
+      clouds.push({
+        x: Math.random() * (W + 400) - 200,
+        y: H * (0.1 + Math.random() * 0.65),
+        scale: 0.7 + Math.random() * 0.9,
+        vx: (4 + Math.random() * 7) * (Math.random() < 0.5 ? 1 : -1),
+        sprite: i % cloudSprites.length
+      });
+    }
+
+    bottomClouds = [];
+    const count = Math.ceil(W / 210) + 3;
+    for (let i = 0; i < count; i++) {
+      bottomClouds.push({
+        x: i * 210 - 150,
+        y: H - 55 + (i % 2) * 18,
+        scale: 1.15 + (i % 3) * 0.2,
+        vx: 6 + (i % 3) * 2,
+        sprite: i % cloudSprites.length
+      });
+    }
+  }
+
+  function drawSky(dt) {
+    // Twilight celestial gradient
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+    skyGrad.addColorStop(0, '#070514');
+    skyGrad.addColorStop(0.35, '#140c2e');
+    skyGrad.addColorStop(0.68, '#2b1648');
+    skyGrad.addColorStop(0.88, '#4a2159');
+    skyGrad.addColorStop(1, '#2a133d');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Soft celestial aura behind portrait
+    const cx = portRect.x + portRect.w * 0.5;
+    const cy = portRect.y + portRect.h * 0.48;
+    const auraR = Math.max(portRect.w, portRect.h) * 0.95;
+    const aura = ctx.createRadialGradient(cx, cy, 10, cx, cy, auraR);
+    aura.addColorStop(0, 'rgba(255, 185, 225, 0.14)');
+    aura.addColorStop(0.5, 'rgba(185, 130, 255, 0.06)');
+    aura.addColorStop(1, 'rgba(20, 10, 40, 0)');
+    ctx.fillStyle = aura;
+    ctx.fillRect(0, 0, W, H);
+
+    // Twinkling stars
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      const tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(globalTime * s.speed + s.phase));
+      ctx.fillStyle = `rgba(255, 240, 250, ${tw.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (s.sparkle && tw > 0.82) {
+        ctx.strokeStyle = `rgba(255, 225, 245, ${(tw - 0.5) * 0.9})`;
+        ctx.lineWidth = 0.8;
+        const len = s.r * 4.2;
+        ctx.beginPath();
+        ctx.moveTo(s.x - len, s.y); ctx.lineTo(s.x + len, s.y);
+        ctx.moveTo(s.x, s.y - len); ctx.lineTo(s.x, s.y + len);
+        ctx.stroke();
+      }
+    }
+
+    // Drifting ambient clouds
+    for (let i = 0; i < clouds.length; i++) {
+      const c = clouds[i];
+      c.x += c.vx * dt;
+      if (c.vx > 0 && c.x > W + 220) c.x = -360;
+      if (c.vx < 0 && c.x < -380) c.x = W + 200;
+      const spr = cloudSprites[c.sprite];
+      ctx.drawImage(spr, c.x, c.y, spr.width * c.scale, spr.height * c.scale);
+    }
+  }
+
+  function drawBottomCloudBank(dt) {
+    for (let i = 0; i < bottomClouds.length; i++) {
+      const c = bottomClouds[i];
+      c.x += c.vx * dt;
+      if (c.x > W + 180) c.x = -380;
+      const spr = cloudSprites[c.sprite];
+      ctx.drawImage(spr, c.x, H - 115 + Math.sin(globalTime * 0.6 + i) * 5, spr.width * c.scale, spr.height * c.scale);
+    }
+  }
+
+  // =========================================================================
+  // 3. PORTRAIT IMAGE & THREAD GENERATION (SILK CROSS-HATCH WEAVING)
+  // =========================================================================
+  function createDefaultCouplePortrait() {
+    const off = document.createElement('canvas');
+    off.width = 360; off.height = 460;
+    const g = off.getContext('2d');
+
+    // Warm romantic twilight backdrop inside heart frame
+    const bg = g.createRadialGradient(180, 200, 20, 180, 230, 230);
+    bg.addColorStop(0, '#ffd1e8');
+    bg.addColorStop(0.45, '#d988bc');
+    bg.addColorStop(0.85, '#6a3578');
+    bg.addColorStop(1, '#261238');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 360, 460);
+
+    // Moonlit halo
+    g.fillStyle = 'rgba(255, 245, 230, 0.55)';
+    g.beginPath();
+    g.arc(180, 185, 92, 0, Math.PI * 2);
+    g.fill();
+
+    // Romantic couple silhouette leaning foreheads together
+    g.fillStyle = '#241033';
+    // Left figure (groom/partner)
+    g.beginPath();
+    g.ellipse(142, 185, 30, 36, -0.15, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.moveTo(75, 420);
+    g.quadraticCurveTo(85, 255, 145, 235);
+    g.quadraticCurveTo(175, 245, 185, 420);
+    g.fill();
+
+    // Right figure (bride/partner)
+    g.beginPath();
+    g.ellipse(214, 192, 27, 33, 0.18, 0, Math.PI * 2);
+    g.fill();
+    // Flowing hair
+    g.beginPath();
+    g.moveTo(215, 160);
+    g.quadraticCurveTo(265, 185, 255, 285);
+    g.quadraticCurveTo(230, 275, 212, 230);
+    g.fill();
+    g.beginPath();
+    g.moveTo(175, 420);
+    g.quadraticCurveTo(185, 255, 218, 242);
+    g.quadraticCurveTo(275, 260, 285, 420);
+    g.fill();
+
+    // Rose highlights on cheeks/rim light
+    g.strokeStyle = '#ff9ec7';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(154, 184, 22, -0.6, 0.7);
+    g.stroke();
+    g.beginPath();
+    g.arc(202, 190, 20, 2.4, 3.7);
+    g.stroke();
+
+    // Floating heart above them
+    g.fillStyle = '#ff5e9c';
+    drawHeartPath(g, 180, 118, 16);
+    g.fill();
+
+    return off;
+  }
+
+  function drawHeartPath(c, x, y, size) {
+    c.beginPath();
+    c.moveTo(x, y + size * 0.35);
+    c.bezierCurveTo(x - size, y - size * 0.45, x - size * 0.5, y - size * 1.15, x, y - size * 0.55);
+    c.bezierCurveTo(x + size * 0.5, y - size * 1.15, x + size, y - size * 0.45, x, y + size * 0.35);
+    c.closePath();
+  }
+
+  function computeLayout() {
+    const availH = H - 155;
+    const maxW = Math.min(W * 0.84, 440);
+    const maxH = Math.min(availH * 0.72, 460);
+    let pw = maxW;
+    let ph = pw * 1.18;
+    if (ph > maxH) {
+      ph = maxH;
+      pw = ph / 1.18;
+    }
+    portRect = {
+      x: (W - pw) * 0.5,
+      y: Math.max(46, (H - (ph + 95)) * 0.44),
+      w: pw,
+      h: ph
+    };
+    nameRect = {
+      x: Math.max(16, (W - Math.min(W * 0.92, 620)) * 0.5),
+      y: portRect.y + portRect.h + 12,
+      w: Math.min(W * 0.92, 620),
+      h: 92
+    };
+  }
+
+  function buildPortraitThreads() {
+    computeLayout();
+
+    weaveCanvas.width = Math.round(portRect.w * dpr);
+    weaveCanvas.height = Math.round(portRect.h * dpr);
+    weaveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    weaveCtx.clearRect(0, 0, portRect.w, portRect.h);
+
+    glowCanvas.width = Math.max(1, Math.round(portRect.w * 0.5));
+    glowCanvas.height = Math.max(1, Math.round(portRect.h * 0.5));
+
+    // Sample image onto temporary buffer
+    const sampW = 140;
+    const sampH = Math.round(140 * (portRect.h / portRect.w));
+    const samp = document.createElement('canvas');
+    samp.width = sampW; samp.height = sampH;
+    const sctx = samp.getContext('2d');
+
+    const img = sourceImage || createDefaultCouplePortrait();
+    // Cover-fit image into sampW x sampH
+    const iw = img.width || 360;
+    const ih = img.height || 460;
+    const scale = Math.max(sampW / iw, sampH / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    sctx.drawImage(img, (sampW - dw) * 0.5, (sampH - dh) * 0.5, dw, dh);
+
+    const imgData = sctx.getImageData(0, 0, sampW, sampH).data;
+    threads = [];
+
+    const cx = portRect.w * 0.5;
+    const cy = portRect.h * 0.5;
+    const rx = portRect.w * 0.47;
+    const ry = portRect.h * 0.47;
+
+    // 3 weaving layers: base soft silk, angled cross-hatch, fine detail highlights
+    const layers = [
+      { step: 4, len: 22, width: 2.1, alpha: 0.42, angleBias: 0.35 },
+      { step: 3, len: 16, width: 1.45, alpha: 0.52, angleBias: -0.45 },
+      { step: 2, len: 11, width: 0.95, alpha: 0.65, angleBias: 0.15 }
+    ];
+
+    layers.forEach((layer, lIdx) => {
+      const layerThreads = [];
+      for (let sy = 2; sy < sampH - 2; sy += layer.step) {
+        for (let sx = 2; sx < sampW - 2; sx += layer.step) {
+          const px = (sx / sampW) * portRect.w;
+          const py = (sy / sampH) * portRect.h;
+
+          // Soft vignette mask (oval + subtle heart pinch at top/bottom)
+          const nx = (px - cx) / rx;
+          const ny = (py - cy) / ry;
+          const dist = nx * nx + ny * ny;
+          if (dist > 1.02) continue;
+          const edgeFade = dist > 0.78 ? Math.max(0, 1 - (dist - 0.78) / 0.24) : 1;
+          if (edgeFade < 0.08) continue;
+
+          const idx = (sy * sampW + sx) * 4;
+          let r = imgData[idx];
+          let g = imgData[idx + 1];
+          let b = imgData[idx + 2];
+
+          // Subtle luminous silk warmth
+          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          if (lIdx === 2 && lum < 0.22) continue; // skip dark areas on highlight pass
+
+          r = Math.min(255, Math.round(r * 1.06 + 10));
+          g = Math.min(255, Math.round(g * 1.02 + 6));
+          b = Math.min(255, Math.round(b * 1.08 + 14));
+
+          // Compute local image gradient angle for natural contour-following threads
+          const idxR = (sy * sampW + Math.min(sampW - 1, sx + 1)) * 4;
+          const idxD = (Math.min(sampH - 1, sy + 1) * sampW + sx) * 4;
+          const gx = (imgData[idxR] - imgData[idx]);
+          const gy = (imgData[idxD] - imgData[idx]);
+          const gradAngle = Math.atan2(gy, gx) + Math.PI * 0.5;
+          const angle = gradAngle * 0.65 + layer.angleBias + (Math.random() - 0.5) * 0.45;
+
+          const halfLen = layer.len * (0.75 + Math.random() * 0.55) * 0.5;
+          const dx = Math.cos(angle) * halfLen;
+          const dy = Math.sin(angle) * halfLen;
+          const bend = (Math.random() - 0.5) * 5.5;
+
+          layerThreads.push({
+            x1: px - dx,
+            y1: py - dy,
+            x2: px + dx,
+            y2: py + dy,
+            cx: px - Math.sin(angle) * bend,
+            cy: py + Math.cos(angle) * bend,
+            sx: px,
+            sy: py,
+            color: `rgba(${r},${g},${b},${(layer.alpha * edgeFade).toFixed(3)})`,
+            width: layer.width,
+            distFromCenter: dist
+          });
+        }
+      }
+
+      // Sort from center outward with slight organic swirl so Cupids weave outward
+      layerThreads.sort((a, b) => (a.distFromCenter + Math.random() * 0.18) - (b.distFromCenter + Math.random() * 0.18));
+      threads.push(...layerThreads);
+    });
+
+    totalThreads = threads.length;
+  }
+
+  // =========================================================================
+  // 4. CUPIDS (BABY ANGELS WITH FLUTTERING WINGS, BOWS & GLOWING NEEDLES)
+  // =========================================================================
+  function initCupids() {
+    cupids = [];
+    const roles = [
+      { skin: '#ffe2d6', hair: '#ffd875', sash: '#ff7eb3', offset: 0 },
+      { skin: '#ffd8c9', hair: '#f7b267', sash: '#a58cff', offset: 2.1 },
+      { skin: '#ffe7dc', hair: '#fff0a8', sash: '#ff9ebb', offset: 4.2 }
+    ];
+    roles.forEach((r, i) => {
+      const startAngle = (i / roles.length) * Math.PI * 2;
+      cupids.push({
+        x: portRect.x + portRect.w * 0.5 + Math.cos(startAngle) * 260,
+        y: portRect.y + portRect.h * 0.5 + Math.sin(startAngle) * 200,
+        tx: portRect.x + portRect.w * 0.5,
+        ty: portRect.y + portRect.h * 0.5,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        wingPhase: r.offset,
+        skin: r.skin,
+        hair: r.hair,
+        sash: r.sash,
+        scale: isTouch ? 0.78 : 0.9,
+        exitAngle: startAngle
+      });
+    });
+
+    writerCupid = {
+      x: -80,
+      y: nameRect.y,
+      tx: nameRect.x,
+      ty: nameRect.y + nameRect.h * 0.5,
+      facing: 1,
+      wingPhase: 0.7,
+      skin: '#ffe3d8',
+      hair: '#ffe082',
+      sash: '#ff85c0',
+      scale: isTouch ? 0.76 : 0.88,
+      active: false,
+      leaving: false
+    };
+  }
+
+  function drawCupid(c, time, hasShuttle = true) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.scale(c.scale * c.facing, c.scale);
+
+    const flap = Math.sin(time * 15 + c.wingPhase);
+    const bob = Math.sin(time * 4 + c.wingPhase) * 3;
+    ctx.translate(0, bob);
+
+    // Soft angel aura
+    const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, 42);
+    aura.addColorStop(0, 'rgba(255, 225, 245, 0.42)');
+    aura.addColorStop(1, 'rgba(255, 180, 230, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 42, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Back Wing
+    ctx.save();
+    ctx.translate(-8, -6);
+    ctx.rotate(-0.35 + flap * 0.42);
+    ctx.fillStyle = 'rgba(255, 248, 255, 0.78)';
+    ctx.beginPath();
+    ctx.ellipse(-14, -8, 18, 9, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Chubby little legs
+    ctx.fillStyle = c.skin;
+    ctx.beginPath();
+    ctx.ellipse(-6, 17, 5, 8, 0.35, 0, Math.PI * 2);
+    ctx.ellipse(3, 18, 5, 8, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Torso & Silk Sash
+    ctx.beginPath();
+    ctx.ellipse(0, 5, 11, 13, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = c.sash;
+    ctx.beginPath();
+    ctx.ellipse(0, 9, 11.5, 6, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Front Wing (iridescent feather glow)
+    ctx.save();
+    ctx.translate(-6, -4);
+    ctx.rotate(-0.15 - flap * 0.5);
+    const wGrad = ctx.createLinearGradient(0, 0, -28, -16);
+    wGrad.addColorStop(0, '#ffffff');
+    wGrad.addColorStop(1, 'rgba(255, 200, 240, 0.72)');
+    ctx.fillStyle = wGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(-24, -22, -30, -4);
+    ctx.quadraticCurveTo(-22, 8, 0, 4);
+    ctx.fill();
+    ctx.restore();
+
+    // Head
+    ctx.fillStyle = c.skin;
+    ctx.beginPath();
+    ctx.arc(5, -13, 11.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rosy cheek & cute eye
+    ctx.fillStyle = 'rgba(255, 115, 155, 0.45)';
+    ctx.beginPath();
+    ctx.arc(9, -11, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#3b1d36';
+    ctx.beginPath();
+    ctx.arc(10, -14.5, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Curly golden hair
+    ctx.fillStyle = c.hair;
+    const curls = [
+      { x: 0, y: -22, r: 5.5 },
+      { x: 6, y: -23, r: 5 },
+      { x: -5, y: -18, r: 5.5 },
+      { x: -6, y: -11, r: 4.8 },
+      { x: 11, y: -20, r: 4 }
+    ];
+    curls.forEach(cl => {
+      ctx.beginPath();
+      ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Golden Halo
+    ctx.strokeStyle = 'rgba(255, 232, 130, 0.9)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(3, -30, 9, 2.8, -0.1, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Arm holding glowing golden weaving needle / star wand
+    ctx.strokeStyle = c.skin;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(4, 1);
+    ctx.lineTo(18, 4);
+    ctx.stroke();
+
+    if (hasShuttle) {
+      // Golden thread shuttle / needle
+      ctx.strokeStyle = '#fff3b0';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(13, 8);
+      ctx.lineTo(27, -2);
+      ctx.stroke();
+
+      // Glowing needle tip
+      const tipGlow = ctx.createRadialGradient(27, -2, 0, 27, -2, 11);
+      tipGlow.addColorStop(0, '#ffffff');
+      tipGlow.addColorStop(0.4, '#ff99d6');
+      tipGlow.addColorStop(1, 'rgba(255, 150, 220, 0)');
+      ctx.fillStyle = tipGlow;
+      ctx.beginPath();
+      ctx.arc(27, -2, 11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 5. CALLIGRAPHY SKY-WRITING ENGINE (PIXEL-TRACED STROKES FOR ANY NAME)
+  // =========================================================================
+  function buildNameWriting(text) {
+    const clean = (text || 'Saika Meri Jaan').trim() || 'Saika Meri Jaan';
+    const w = Math.round(nameRect.w);
+    const h = Math.round(nameRect.h);
+
+    nameBuffer.width = w * dpr;
+    nameBuffer.height = h * dpr;
+    nameBufCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    nameBufCtx.clearRect(0, 0, w, h);
+
+    nameMask.width = w * dpr;
+    nameMask.height = h * dpr;
+    nameMaskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    nameMaskCtx.clearRect(0, 0, w, h);
+
+    nameComposite.width = w * dpr;
+    nameComposite.height = h * dpr;
+
+    // Choose romantic cursive font size fitting box
+    let fontSize = Math.min(58, Math.floor(h * 0.64));
+    const fontFamily = '"Brush Script MT", "Segoe Script", "Snell Roundhand", "Apple Chancery", cursive, Georgia, serif';
+    nameBufCtx.font = `italic 600 ${fontSize}px ${fontFamily}`;
+    let measured = nameBufCtx.measureText(clean).width;
+    if (measured > w * 0.88) {
+      fontSize = Math.max(24, Math.floor(fontSize * ((w * 0.88) / measured)));
+      nameBufCtx.font = `italic 600 ${fontSize}px ${fontFamily}`;
+    }
+
+    nameBufCtx.textAlign = 'center';
+    nameBufCtx.textBaseline = 'middle';
+
+    // Outer luminous rose-gold aura
+    nameBufCtx.save();
+    nameBufCtx.shadowColor = 'rgba(255, 120, 195, 0.95)';
+    nameBufCtx.shadowBlur = 18;
+    nameBufCtx.fillStyle = '#ffb8e0';
+    nameBufCtx.fillText(clean, w * 0.5, h * 0.5);
+    nameBufCtx.restore();
+
+    // Inner bright pearlescent silk fill
+    const textGrad = nameBufCtx.createLinearGradient(0, h * 0.2, 0, h * 0.8);
+    textGrad.addColorStop(0, '#ffffff');
+    textGrad.addColorStop(0.5, '#ffe3f3');
+    textGrad.addColorStop(1, '#ffb3dc');
+    nameBufCtx.fillStyle = textGrad;
+    nameBufCtx.fillText(clean, w * 0.5, h * 0.5);
+
+    // Sample pixels on a low-res grid to extract natural left-to-right cursive strokes
+    const sw = 180;
+    const sh = Math.max(28, Math.round(180 * (h / w)));
+    const tmp = document.createElement('canvas');
+    tmp.width = sw; tmp.height = sh;
+    const tctx = tmp.getContext('2d');
+    tctx.drawImage(nameBuffer, 0, 0, sw, sh);
+    const data = tctx.getImageData(0, 0, sw, sh).data;
+
+    // Collect lit columns/points left-to-right grouped into connected stroke segments
+    const visited = new Uint8Array(sw * sh);
+    nameStrokes = [];
+
+    for (let x = 0; x < sw; x++) {
+      for (let y = 0; y < sh; y++) {
+        const idx = y * sw + x;
+        if (visited[idx]) continue;
+        if (data[idx * 4 + 3] < 90) continue;
+
+        // Trace a stroke left-to-right following adjacent lit pixels
+        const pts = [];
+        let cx = x, cy = y;
+        while (cx >= 0 && cx < sw && cy >= 0 && cy < sh) {
+          const cIdx = cy * sw + cx;
+          if (!visited[cIdx] && data[cIdx * 4 + 3] >= 90) {
+            visited[cIdx] = 1;
+            pts.push({
+              x: (cx / sw) * w,
+              y: (cy / sh) * h
+            });
+          }
+          // Prefer moving right, up-right, down-right, or vertical neighbors
+          const dirs = [
+            [1, 0], [1, -1], [1, 1], [0, -1], [0, 1], [2, 0], [2, -1], [2, 1]
+          ];
+          let moved = false;
+          for (let d = 0; d < dirs.length; d++) {
+            const nx = cx + dirs[d][0];
+            const ny = cy + dirs[d][1];
+            if (nx >= 0 && nx < sw && ny >= 0 && ny < sh) {
+              const nIdx = ny * sw + nx;
+              if (!visited[nIdx] && data[nIdx * 4 + 3] >= 90) {
+                cx = nx;
+                cy = ny;
+                moved = true;
+                break;
+              }
+            }
+          }
+          if (!moved) break;
+        }
+        if (pts.length > 0) {
+          nameStrokes.push(pts);
+        }
+      }
+    }
+
+    writeStrokeIdx = 0;
+    writePointIdx = 0;
+    if (nameStrokes.length > 0) {
+      penPos = {
+        x: nameRect.x + nameStrokes[0][0].x,
+        y: nameRect.y + nameStrokes[0][0].y
+      };
+    } else {
+      penPos = { x: nameRect.x + w * 0.5, y: nameRect.y + h * 0.5 };
+    }
+  }
+
+  function stepNameWriting(dt) {
+    if (writeStrokeIdx >= nameStrokes.length) {
+      // Ensure full reveal
+      nameMaskCtx.fillStyle = '#ffffff';
+      nameMaskCtx.fillRect(0, 0, nameRect.w, nameRect.h);
+      return true;
+    }
+
+    if (penHopTimer > 0) {
+      penHopTimer -= dt;
+      return false;
+    }
+
+    const pointsPerSec = Math.max(130, totalNamePoints() / 3.0);
+    let budget = pointsPerSec * dt;
+
+    nameMaskCtx.fillStyle = '#ffffff';
+    nameMaskCtx.strokeStyle = '#ffffff';
+    nameMaskCtx.lineWidth = 16;
+    nameMaskCtx.lineCap = 'round';
+    nameMaskCtx.lineJoin = 'round';
+
+    while (budget > 0 && writeStrokeIdx < nameStrokes.length) {
+      const stroke = nameStrokes[writeStrokeIdx];
+      const pt = stroke[writePointIdx];
+      const prev = writePointIdx > 0 ? stroke[writePointIdx - 1] : pt;
+
+      nameMaskCtx.beginPath();
+      nameMaskCtx.moveTo(prev.x, prev.y);
+      nameMaskCtx.lineTo(pt.x, pt.y);
+      nameMaskCtx.stroke();
+
+      penPos.x = nameRect.x + pt.x;
+      penPos.y = nameRect.y + pt.y;
+
+      if (Math.random() < 0.45) {
+        spawnGlitter(penPos.x, penPos.y, 1, true);
+      }
+
+      writePointIdx++;
+      budget -= 1;
+
+      if (writePointIdx >= stroke.length) {
+        writeStrokeIdx++;
+        writePointIdx = 0;
+        if (writeStrokeIdx < nameStrokes.length) {
+          const nextStart = nameStrokes[writeStrokeIdx][0];
+          const dist = Math.hypot((nameRect.x + nextStart.x) - penPos.x, (nameRect.y + nextStart.y) - penPos.y);
+          if (dist > 28) {
+            penHopTimer = 0.06;
+            break;
+          }
+        }
+      }
+    }
+
+    return writeStrokeIdx >= nameStrokes.length;
+  }
+
+  function totalNamePoints() {
+    let sum = 0;
+    for (let i = 0; i < nameStrokes.length; i++) sum += nameStrokes[i].length;
+    return Math.max(1, sum);
+  }
+
+  function drawRevealedName() {
+    const w = nameComposite.width;
+    const h = nameComposite.height;
+    nameCompCtx.clearRect(0, 0, w, h);
+    nameCompCtx.drawImage(nameBuffer, 0, 0);
+    nameCompCtx.globalCompositeOperation = 'destination-in';
+    nameCompCtx.drawImage(nameMask, 0, 0);
+    nameCompCtx.globalCompositeOperation = 'source-over';
+
+    ctx.drawImage(nameComposite, nameRect.x, nameRect.y, nameRect.w, nameRect.h);
+  }
+
+  // =========================================================================
+  // 6. PARTICLES: GLITTER & HEART BLOOM
+  // =========================================================================
+  function spawnGlitter(x, y, count = 2, warm = false) {
+    if (glitter.length > 260) return;
+    for (let i = 0; i < count; i++) {
+      glitter.push({
+        x: x + (Math.random() - 0.5) * 8,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: (Math.random() - 0.5) * 26,
+        vy: -10 - Math.random() * 28,
+        life: 0.7 + Math.random() * 0.8,
+        maxLife: 1.5,
+        size: 1.5 + Math.random() * 2.5,
+        color: warm ? (Math.random() < 0.5 ? '#fff2b2' : '#ff9ed2') : '#ffd6f0'
+      });
+    }
+  }
+
+  function triggerHeartBloom() {
+    const cx = portRect.x + portRect.w * 0.5;
+    const cy = portRect.y + portRect.h * 0.5;
+    for (let i = 0; i < 34; i++) {
+      const ang = (i / 34) * Math.PI * 2 + Math.random() * 0.2;
+      const spd = 45 + Math.random() * 115;
+      burstHearts.push({
+        x: cx + Math.cos(ang) * (portRect.w * 0.25),
+        y: cy + Math.sin(ang) * (portRect.h * 0.25),
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 25,
+        size: 6 + Math.random() * 8,
+        life: 1.6 + Math.random() * 0.9,
+        maxLife: 2.4,
+        rot: (Math.random() - 0.5) * 0.6,
+        color: i % 2 === 0 ? '#ff7eb3' : '#ffd1e8'
+      });
+    }
+  }
+
+  function updateAndDrawParticles(dt) {
+    for (let i = glitter.length - 1; i >= 0; i--) {
+      const p = glitter[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 18 * dt;
+      p.life -= dt;
+      if (p.life <= 0) {
+        glitter.splice(i, 1);
+        continue;
+      }
+      const a = Math.min(1, p.life / (p.maxLife * 0.5));
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (let i = burstHearts.length - 1; i >= 0; i--) {
+      const h = burstHearts[i];
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+      h.vx *= 0.97;
+      h.vy *= 0.97;
+      h.life -= dt;
+      if (h.life <= 0) {
+        burstHearts.splice(i, 1);
+        continue;
+      }
+      const a = Math.min(1, h.life / 0.8);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.rot);
+      ctx.fillStyle = h.color;
+      drawHeartPath(ctx, 0, 0, h.size);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // =========================================================================
+  // 7. MAIN ANIMATION LOOP & STATE MACHINE
+  // =========================================================================
+  function startSequence(resetName = true) {
+    state = 'WEAVING';
+    stateTimer = 0;
+    glitter = [];
+    burstHearts = [];
+    buildPortraitThreads();
+    initCupids();
+    if (resetName) {
+      buildNameWriting(userName);
+    }
+  }
+
+  function updateGlowBuffer() {
+    glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
+    glowCtx.filter = 'blur(8px)';
+    glowCtx.drawImage(weaveCanvas, 0, 0, glowCanvas.width, glowCanvas.height);
+    glowCtx.filter = 'none';
+  }
+
+  function drawPortraitFrame() {
+    // Soft bloom halo behind woven silk
+    ctx.save();
+    ctx.globalAlpha = 0.68;
+    ctx.drawImage(glowCanvas, portRect.x - 6, portRect.y - 6, portRect.w + 12, portRect.h + 12);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(weaveCanvas, portRect.x, portRect.y, portRect.w, portRect.h);
+
+    // Delicate luminous oval silk border
+    const cx = portRect.x + portRect.w * 0.5;
+    const cy = portRect.y + portRect.h * 0.5;
+    ctx.strokeStyle = 'rgba(255, 200, 232, 0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, portRect.w * 0.48, portRect.h * 0.48, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  let lastTs = performance.now();
+
+  function frame(ts) {
+    const dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    globalTime += dt;
+    stateTimer += dt;
+
+    drawSky(dt);
+
+    // 1. WEAVING STATE (Cupids stitch ~7.5 seconds of silk threads)
+    if (state === 'WEAVING') {
+      const weaveDuration = 7.2;
+      const threadsPerSec = totalThreads / weaveDuration;
+      const count = Math.min(threads.length, Math.ceil(threadsPerSec * dt));
+
+      weaveCtx.lineCap = 'round';
+      for (let i = 0; i < count; i++) {
+        const t = threads.pop();
+        if (!t) break;
+        weaveCtx.strokeStyle = t.color;
+        weaveCtx.lineWidth = t.width;
+        weaveCtx.beginPath();
+        weaveCtx.moveTo(t.x1, t.y1);
+        weaveCtx.quadraticCurveTo(t.cx, t.cy, t.x2, t.y2);
+        weaveCtx.stroke();
+
+        // Assign active thread anchor to one of the 3 cupids
+        const c = cupids[i % cupids.length];
+        c.tx = portRect.x + t.sx - c.facing * 22;
+        c.ty = portRect.y + t.sy + 4;
+        if (Math.random() < 0.14) {
+          spawnGlitter(portRect.x + t.sx, portRect.y + t.sy, 1, false);
+        }
+      }
+
+      if (ts - lastGlowUpdate > 90) {
+        updateGlowBuffer();
+        lastGlowUpdate = ts;
+      }
+
+      drawPortraitFrame();
+
+      // Draw luminous golden threads stretching from each Cupid's needle to the portrait
+      cupids.forEach((c, idx) => {
+        const dx = c.tx - c.x;
+        const dy = c.ty - c.y;
+        c.x += dx * Math.min(1, dt * 8.5);
+        c.y += dy * Math.min(1, dt * 8.5);
+        if (Math.abs(dx) > 4) c.facing = dx > 0 ? 1 : -1;
+
+        const needleX = c.x + c.facing * 24 * c.scale;
+        const needleY = c.y - 2 * c.scale;
+        const stitchX = c.tx + c.facing * 22;
+        const stitchY = c.ty - 4;
+
+        ctx.strokeStyle = idx === 1 ? 'rgba(210, 175, 255, 0.55)' : 'rgba(255, 225, 165, 0.6)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(needleX, needleY);
+        ctx.quadraticCurveTo((needleX + stitchX) * 0.5, Math.max(needleY, stitchY) + 18, stitchX, stitchY);
+        ctx.stroke();
+
+        drawCupid(c, globalTime, true);
+      });
+
+      if (threads.length === 0) {
+        updateGlowBuffer();
+        state = 'BLOOM';
+        stateTimer = 0;
+        triggerHeartBloom();
+        writerCupid.active = true;
+        writerCupid.x = nameRect.x - 60;
+        writerCupid.y = nameRect.y + nameRect.h * 0.5;
+      }
+    }
+
+    // 2. BLOOM STATE (Heart burst + Cupids gracefully ascend)
+    else if (state === 'BLOOM') {
+      drawPortraitFrame();
+
+      cupids.forEach((c, i) => {
+        const ang = c.exitAngle + i * 0.4;
+        c.x += Math.cos(ang) * 145 * dt;
+        c.y -= (110 + i * 25) * dt;
+        drawCupid(c, globalTime, false);
+      });
+
+      if (stateTimer > 0.75) {
+        state = 'WRITING';
+        stateTimer = 0;
+      }
+    }
+
+    // 3. WRITING STATE (Writer Cupid traces the name in cursive silk)
+    else if (state === 'WRITING') {
+      drawPortraitFrame();
+      const done = stepNameWriting(dt);
+      drawRevealedName();
+
+      // Move writer Cupid smoothly ahead of penPos
+      const targetX = penPos.x - 26;
+      const targetY = penPos.y - 10;
+      writerCupid.x += (targetX - writerCupid.x) * Math.min(1, dt * 14);
+      writerCupid.y += (targetY - writerCupid.y) * Math.min(1, dt * 14);
+      writerCupid.facing = 1;
+
+      // Glowing silk thread connecting Cupid's wand to the cursive letter tip
+      const wandX = writerCupid.x + 24 * writerCupid.scale;
+      const wandY = writerCupid.y - 2 * writerCupid.scale;
+      ctx.strokeStyle = 'rgba(255, 210, 240, 0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(wandX, wandY);
+      ctx.lineTo(penPos.x, penPos.y);
+      ctx.stroke();
+
+      drawCupid(writerCupid, globalTime, true);
+
+      if (done) {
+        state = 'DRIFT_OUT';
+        stateTimer = 0;
+        triggerHeartBloom();
+      }
+    }
+
+    // 4. DRIFT_OUT STATE (Writer Cupid flies up into the starry clouds)
+    else if (state === 'DRIFT_OUT') {
+      drawPortraitFrame();
+      drawRevealedName();
+
+      writerCupid.x += 120 * dt;
+      writerCupid.y -= 135 * dt;
+      if (writerCupid.y > -90 && writerCupid.x < W + 90) {
+        drawCupid(writerCupid, globalTime, false);
+      } else {
+        state = 'IDLE';
+        stateTimer = 0;
+      }
+    }
+
+    // 5. IDLE STATE (Completed keepsake with gentle starlight & shimmer)
+    else if (state === 'IDLE') {
+      drawPortraitFrame();
+      drawRevealedName();
+      if (Math.random() < 0.16) {
+        spawnGlitter(
+          portRect.x + Math.random() * portRect.w,
+          portRect.y + Math.random() * portRect.h,
+          1,
+          true
+        );
+      }
+    }
+
+    updateAndDrawParticles(dt);
+    drawBottomCloudBank(dt);
+
+    requestAnimationFrame(frame);
+  }
+
+  // =========================================================================
+  // 8. UI CONTROLS, PHOTO UPLOAD, DRAG-AND-DROP & KEYBOARD SHORTCUTS
+  // =========================================================================
+  const uiEl = document.getElementById('ui');
+  let idleTimer = null;
+  function bumpUI() {
+    uiEl.classList.remove('idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => uiEl.classList.add('idle'), 3600);
+  }
+  window.addEventListener('pointermove', bumpUI, { passive: true });
+  window.addEventListener('pointerdown', () => {
+    bumpUI();
+    AudioEngine.init();
+  }, { passive: true });
+
+  const fileInput = document.getElementById('file-input');
+  document.getElementById('btn-upload').addEventListener('click', (e) => {
+    e.stopPropagation();
+    fileInput.click();
+  });
+
+  function handleImageFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        sourceImage = img;
+        startSequence(true);
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) {
+      handleImageFile(e.target.files[0]);
+      fileInput.value = '';
+    }
+  });
+
+  // Drag & Drop support
+  const dropOverlay = document.getElementById('drop-overlay');
+  window.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropOverlay.style.display = 'flex';
+  });
+  window.addEventListener('dragleave', (e) => {
+    if (e.relatedTarget === null) dropOverlay.style.display = 'none';
+  });
+  window.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropOverlay.style.display = 'none';
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleImageFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  // Name edit modal
+  const nameModal = document.getElementById('name-modal');
+  const nameInput = document.getElementById('name-input');
+  function openNameModal() {
+    nameInput.value = userName;
+    nameModal.style.display = 'flex';
+    setTimeout(() => nameInput.focus(), 40);
+  }
+  function applyNameChange() {
+    userName = nameInput.value.trim() || 'Saika Meri Jaan';
+    nameModal.style.display = 'none';
+    buildNameWriting(userName);
+    if (state === 'IDLE' || state === 'DRIFT_OUT') {
+      state = 'WRITING';
+      stateTimer = 0;
+      writerCupid.x = nameRect.x - 50;
+      writerCupid.y = nameRect.y + nameRect.h * 0.5;
+    }
+  }
+  document.getElementById('btn-name').addEventListener('click', (e) => {
+    e.stopPropagation();
+    openNameModal();
+  });
+  document.getElementById('name-ok').addEventListener('click', applyNameChange);
+  nameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') applyNameChange();
+    if (e.key === 'Escape') nameModal.style.display = 'none';
+  });
+  nameModal.addEventListener('click', (e) => {
+    if (e.target === nameModal) nameModal.style.display = 'none';
+  });
+
+  // Replay
+  document.getElementById('btn-replay').addEventListener('click', (e) => {
+    e.stopPropagation();
+    startSequence(true);
+  });
+
+  // Save clean PNG snapshot
+  document.getElementById('btn-save').addEventListener('click', (e) => {
+    e.stopPropagation();
+    const link = document.createElement('a');
+    const safeName = userName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'portrait';
+    link.download = `cupid-thread-${safeName}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  });
+
+  // Sound toggle
+  const btnSound = document.getElementById('btn-sound');
+  function syncSoundIcon() {
+    btnSound.firstChild.textContent = AudioEngine.isEnabled() ? '🔊' : '🔇';
+  }
+  syncSoundIcon();
+  btnSound.addEventListener('click', (e) => {
+    e.stopPropagation();
+    AudioEngine.toggle();
+    syncSoundIcon();
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (nameModal.style.display === 'flex') return;
+    const k = e.key.toLowerCase();
+    if (k === 'u') fileInput.click();
+    else if (k === 'n') openNameModal();
+    else if (k === 'r') startSequence(true);
+    else if (k === 's') document.getElementById('btn-save').click();
+    else if (k === 'm') { AudioEngine.toggle(); syncSoundIcon(); }
+  });
+
+  // Resize handling (ignores mobile address bar vertical-only jitter)
+  function handleResize() {
+    const newW = window.innerWidth;
+    const newH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(newW * dpr);
+    canvas.height = Math.round(newH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const widthChanged = Math.abs(newW - lastBuildW) > 12;
+    W = newW;
+    H = newH;
+    initSky();
+
+    if (widthChanged) {
+      lastBuildW = newW;
+      startSequence(true);
+    } else {
+      computeLayout();
+    }
+  }
+  window.addEventListener('resize', handleResize);
+
+  // Boot
+  createCloudSprites();
+  handleResize();
+  startSequence(true);
+  bumpUI();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
